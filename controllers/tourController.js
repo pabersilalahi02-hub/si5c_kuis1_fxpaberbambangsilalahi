@@ -1,110 +1,81 @@
-const TourModel = require('../models/tourModel');
+const Tour = require('../models/tour');
+const Category = require('../models/Category');
 
-const getAllTourPackages = (req, res, next) => {
+// POST /api/tours/categories (untuk membuat data Category dulu - Referencing)
+exports.createCategory = async (req, res) => {
   try {
-    const packages = TourModel.getAll();
-    res.status(200).json({
-      status: 'success',
-      message: 'Berhasil mengambil seluruh data paket wisata',
-      data: packages
-    });
+    const category = await Category.create(req.body);
+    res.status(201).json({ success: true, data: category });
   } catch (error) {
-    next(error);
+    res.status(400).json({ success: false, message: error.message });
   }
 };
 
-const getTourPackageById = (req, res, next) => {
+// POST /api/tours (untuk membuat data Tour lengkap dengan embedding itinerary)
+exports.createTour = async (req, res) => {
   try {
-    const id = parseInt(req.params.id, 10);
-    const packageData = TourModel.getById(id);
+    const tour = await Tour.create(req.body);
+    res.status(201).json({ success: true, data: tour });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
 
-    if (!packageData) {
-      return res.status(404).json({
-        status: 'fail',
-        message: `Paket wisata dengan ID ${id} tidak ditemukan`
-      });
+// GET /api/tours (Filtering, Sorting, Projection, Pagination + Populate)
+exports.getTours = async (req, res) => {
+  try {
+    // 1. FILTERING
+    const filter = {};
+    if (req.query.location) {
+      filter.location = { $regex: req.query.location, $options: 'i' };
+    }
+    if (req.query.category) {
+      filter.category = req.query.category;
+    }
+    if (req.query.minPrice || req.query.maxPrice) {
+      filter.price = {};
+      if (req.query.minPrice) filter.price.$gte = Number(req.query.minPrice);
+      if (req.query.maxPrice) filter.price.$lte = Number(req.query.maxPrice);
     }
 
-    res.status(200).json({
-      status: 'success',
-      message: 'Berhasil mengambil detail paket wisata',
-      data: packageData
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+    let query = Tour.find(filter).populate('category', 'name description');
 
-const createTourPackage = (req, res, next) => {
-  try {
-    const { name, destination, price, duration, quota } = req.body;
-
-    if (!name || !destination || price === undefined || !duration || quota === undefined) {
-      return res.status(400).json({
-        status: 'fail',
-        message: 'Data tidak lengkap. Harap isi name, destination, price, duration, dan quota.'
-      });
+    // 2. SORTING
+    if (req.query.sort) {
+      query = query.sort(req.query.sort.split(',').join(' '));
+    } else {
+      query = query.sort('-createdAt');
     }
 
-    const newPackage = TourModel.create({ name, destination, price, duration, quota });
-    res.status(201).json({
-      status: 'success',
-      message: 'Paket wisata berhasil ditambahkan',
-      data: newPackage
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const updateTourPackage = (req, res, next) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    const updatedPackage = TourModel.update(id, req.body);
-
-    if (!updatedPackage) {
-      return res.status(404).json({
-        status: 'fail',
-        message: `Gagal memperbarui. Paket wisata dengan ID ${id} tidak ditemukan`
-      });
+    // 3. PROJECTION
+    if (req.query.fields) {
+      query = query.select(req.query.fields.split(',').join(' '));
+    } else {
+      query = query.select('-__v');
     }
 
-    res.status(200).json({
-      status: 'success',
-      message: 'Data paket wisata berhasil diperbarui',
-      data: updatedPackage
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+    // 4. PAGINATION
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = parseInt(req.query.limit, 10) || 10;
+    const skip = (page - 1) * limit;
 
-const deleteTourPackage = (req, res, next) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    const deletedPackage = TourModel.delete(id);
+    query = query.skip(skip).limit(limit);
 
-    if (!deletedPackage) {
-      return res.status(404).json({
-        status: 'fail',
-        message: `Gagal menghapus. Paket wisata dengan ID ${id} tidak ditemukan`
-      });
-    }
+    const tours = await query;
+    const total = await Tour.countDocuments(filter);
 
     res.status(200).json({
-      status: 'success',
-      message: 'Paket wisata berhasil dihapus',
-      data: deletedPackage
+      success: true,
+      count: tours.length,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit)
+      },
+      data: tours
     });
   } catch (error) {
-    next(error);
+    res.status(500).json({ success: false, message: error.message });
   }
-};
-
-module.exports = {
-  getAllTourPackages,
-  getTourPackageById,
-  createTourPackage,
-  updateTourPackage,
-  deleteTourPackage
 };

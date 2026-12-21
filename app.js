@@ -1,5 +1,7 @@
 require('dotenv').config();
 const express = require('express');
+const connectDB = require('./config/db');
+
 
 const loggerMiddleware = require('./middlewares/loggerMiddleware');
 const notFoundMiddleware = require('./middlewares/notFoundMiddleware');
@@ -7,6 +9,8 @@ const errorHandlerMiddleware = require('./middlewares/errorHandlerMiddleware');
 const tourRoutes = require('./routes/tourRoutes');
 
 const app = express();
+connectDB();
+
 
 // Parsing JSON body
 app.use(express.json());
