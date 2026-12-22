@@ -79,3 +79,88 @@ exports.getTours = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// GET /api/tours/:id (Mengambil 1 data Tour)
+exports.getTourById = async (req, res) => {
+  try {
+    const tour = await Tour.findById(req.params.id).populate('category', 'name description');
+    if (!tour) {
+      return res.status(404).json({ success: false, message: 'Paket wisata tidak ditemukan' });
+    }
+    res.status(200).json({ success: true, data: tour });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// PUT /api/tours/:id (Mengubah data Tour)
+exports.updateTour = async (req, res) => {
+  try {
+    const tour = await Tour.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true
+    }).populate('category', 'name description');
+
+    if (!tour) {
+      return res.status(404).json({ success: false, message: 'Paket wisata tidak ditemukan' });
+    }
+
+    res.status(200).json({ success: true, message: 'Paket wisata berhasil diperbarui', data: tour });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// DELETE /api/tours/:id (Menghapus data Tour)
+exports.deleteTour = async (req, res) => {
+  try {
+    const tour = await Tour.findByIdAndDelete(req.params.id);
+    if (!tour) {
+      return res.status(404).json({ success: false, message: 'Paket wisata tidak ditemukan' });
+    }
+
+    res.status(200).json({ success: true, message: 'Paket wisata berhasil dihapus', data: tour });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// GET /api/tours/categories (Mengambil semua Category)
+exports.getCategories = async (req, res) => {
+  try {
+    const categories = await Category.find().sort({ name: 1 });
+    res.status(200).json({ success: true, count: categories.length, data: categories });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PUT /api/tours/categories/:id (Mengubah Category)
+exports.updateCategory = async (req, res) => {
+  try {
+    const category = await Category.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+    if (!category) {
+      return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan' });
+    }
+    res.status(200).json({ success: true, message: 'Kategori berhasil diperbarui', data: category });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// DELETE /api/tours/categories/:id (Menghapus Category)
+exports.deleteCategory = async (req, res) => {
+  try {
+    const category = await Category.findByIdAndDelete(req.params.id);
+    if (!category) {
+      return res.status(404).json({ success: false, message: 'Kategori tidak ditemukan' });
+    }
+    res.status(200).json({ success: true, message: 'Kategori berhasil dihapus', data: category });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
